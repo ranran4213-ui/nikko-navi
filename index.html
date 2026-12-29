@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>鉢石会ナビ（ルート提案付き）</title>
+<style>
+body{margin:0;background:#e2e8f0;font-family:sans-serif;display:flex;justify-content:center}
+.app{width:100%;max-width:414px;height:100vh;background:#f8fafc;display:flex;flex-direction:column;position:relative}
+header{background:#2e5c4e;color:#fff;padding:10px 12px;display:flex;justify-content:space-between;align-items:center}
+.bar{background:#fef3c7;padding:6px 10px;font-size:11px;display:flex;justify-content:space-between;align-items:center}
+.btn-o{background:#d97706;color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer}
+main{flex:1;overflow-y:auto;padding:10px;padding-bottom:60px}
+.tab{display:none}.tab.active{display:block}
+#map{height:190px;border-radius:8px;margin-bottom:8px;background:#cbd5e1;overflow:hidden}
+.r-tabs{display:flex;gap:4px;margin-bottom:8px;overflow-x:auto}
+.r-tabs button{flex:1;background:#fff;border:1px solid #2e5c4e;color:#2e5c4e;padding:5px 4px;border-radius:8px;font-size:10px;font-weight:bold;cursor:pointer;white-space:nowrap}
+.r-tabs button.on{background:#2e5c4e;color:#fff}
+.r-box{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:8px;margin-bottom:8px;font-size:11px;color:#065f46}
+.card{background:#fff;border-radius:8px;padding:10px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.1);cursor:pointer;position:relative}
+.step-num{background:#d97706;color:#fff;border-radius:50%;padding:1px 6px;font-size:10px;margin-right:4px;font-weight:bold}
+.badge{font-size:10px;padding:2px 6px;border-radius:8px;font-weight:bold;background:#ffedd5;color:#c2410c}
+.badge.spot{background:#dcfce7;color:#15803d}
+.msg{max-width:80%;padding:8px;border-radius:10px;font-size:12px;margin-bottom:6px}
+.bot{background:#fff}.user{background:#86efac;margin-left:auto}
+.opts button{background:#fff;border:1px solid #2e5c4e;color:#2e5c4e;padding:4px 8px;border-radius:12px;font-size:11px;margin:2px;cursor:pointer}
+input,select,textarea{width:100%;box-sizing:border-box;padding:6px;margin:4px 0;border:1px solid #cbd5e1;border-radius:6px}
+.btn-p{width:100%;background:#2e5c4e;color:#fff;border:none;padding:8px;border-radius:6px;font-weight:bold;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.stamp{padding:10px 2px;border:2px dashed #cbd5e1;border-radius:8px;font-size:11px;color:#64748b}
+.stamp.got{border:2px solid #d97706;background:#fffbeb;color:#d97706;font-weight:bold}
+nav{position:absolute;bottom:0;width:100%;background:#fff;border-top:1px solid #e2e8f0;display:flex;justify-content:space-around;padding:8px 0;z-index:10}
+nav button{background:none;border:none;font-size:11px;color:#64748b;cursor:pointer}
+nav button.active{color:#2e5c4e;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="app">
+<header><b id="tt">🐵 鉢石会・参道ナビ</b><button onclick="en=!en;ui()" id="lb">English</button></header>
+<div class="bar"><span id="bs">📡 ビーコン待機中</span><button class="btn-o" onclick="touch()" id="bb">📲 NFCタッチ体験</button></div>
+<main>
+<div id="m" class="tab active">
+  <div id="map"></div>
+  <div class="r-tabs">
+    <button class="on" id="rt0" onclick="setRt(0,this)">🍜 王道食べ歩き</button>
+    <button id="rt1" onclick="setRt(1,this)">🎒 修学旅行・歴史</button>
+    <button id="rt2" onclick="setRt(2,this)">📸 外国人・絶景</button>
+  </div>
+  <div class="r-box" id="r-info"></div>
+  <div id="list"></div>
+</div>
+<div id="c" class="tab"><div id="cb"><div class="msg bot" id="ci">🐵 鉢石商店街の見ざるくんだよ！</div></div>
+<div class="opts"><button onclick="chat(0)" id="qh">🏯 歴史</button><button onclick="chat(1)" id="qf">🍜 グルメ</button><button onclick="chat(2)" id="qp">📸 絶景</button></div></div>
+<div id="p" class="tab"><div class="card"><b id="ph">📍 スポット追加</b><input id="pn" placeholder="店名 / Name"><select id="pt"><option value="shop">🛍️ 加盟店</option><option value="spot">📸 景観</option></select><textarea id="pd" rows="2" placeholder="説明 / Desc"></textarea><button class="btn-p" onclick="add()" id="pb">投稿</button></div></div>
+<div id="r" class="tab"><div class="card"><b id="rh">🎫 鉢石会ラリー</b><div class="grid"><div class="stamp got">✅<br>神橋</div><div class="stamp" id="s2">未<br>雲IZU</div><div class="stamp" id="s3">未<br>湯沢屋</div></div></div></div>
+</main>
+<nav><button class="active" id="nm" onclick="go('m',this)">🗺️ ルート</button><button id="nc" onclick="go('c',this)">💬 案内</button><button id="np" onclick="go('p',this)">➕ 投稿</button><button id="nr" onclick="go('r',this)">🎫 ラリー</button></nav>
+</div>
+<script>
+let en=0,st=0,rt=0;
+let sp=[
+{id:0,j:"日光東照宮",e:"Nikko Toshogu",q:"日光東照宮",a:"山内",t:"spot",dj:"参拝の起点！ここから参道へ下ろう",de:"Start here & walk down!",v:150},
+{id:1,j:"神橋",e:"Shinkyo Bridge",q:"日光 神橋",a:"上鉢石",t:"spot",dj:"朱塗りの橋が絶景のフォトスポット",de:"Iconic vermilion bridge!",v:130},
+{id:2,j:"雲IZU日光店",e:"Kumo-IZU Nikko",q:"雲IZU 日光店",a:"上鉢石1018",t:"shop",dj:"【特典】そっぽ焼きステッカー進呈",de:"[Perk] Free sticker!",v:115},
+{id:3,j:"日光物産商会",e:"Nikko Bussan",q:"日光物産商会",a:"上鉢石1024",t:"shop",dj:"昭和初期のレトロ洋館＆お土産",de:"Historic retro building!",v:95},
+{id:4,j:"吉田屋羊羹本舗",e:"Yoshidaya Yokan",a:"中鉢石903",q:"吉田屋羊羹本舗 日光",t:"shop",dj:"ひとくち煉羊羹が食べ歩きに最適",de:"Sweet bean jelly shop!",v:88},
+{id:5,j:"湯沢屋カフェ",e:"Yuzawaya Cafe",q:"湯沢屋 日光",a:"下鉢石946",t:"shop",dj:"【特典】酒饅頭＆石蔵カフェ50円引",de:"[Perk] 50 JPY OFF!",v:110},
+{id:6,j:"日光ぐるめ勇庵",e:"Gourmet Yuan",q:"日光ぐるめ 勇庵",a:"下鉢石817",t:"shop",dj:"アツアツの「日光ゆば玉子焼き」",de:"Hot Yuba omelet!",v:92}
+];
+let routes=[
+{ids:[0,2,5,6],dj:"🚶 約45分｜東照宮参拝後に鉢石会の名物を食べ歩く一番人気コース",de:"🚶 ~45m | Top street food walk from Toshogu to Shimo-hatsuishi!",s:"日光東照宮",g:"日光ぐるめ 勇庵"},
+{ids:[0,3,4,5],dj:"🎒 約50分｜歴史ある洋館建築と江戸時代からの老舗和菓子を巡る学びコース",de:"🎒 ~50m | Explore historic buildings & traditional Edo-era shops!",s:"日光東照宮",g:"湯沢屋 日光"},
+{ids:[1,2,3,6],dj:"📸 約40分｜神橋の絶景からSNS映えスイーツまで外国人に人気の回遊コース",de:"📸 ~40m | Scenic Shinkyo Bridge & photogenic local treats!",s:"日光 神橋",g:"日光ぐるめ 勇庵"}
+];
+function setGMap(q){
+  let h=en?"en":"ja";
+  document.getElementById('map').innerHTML='<iframe width="100%" height="100%" style="border:0" loading="lazy" src="https://maps.google.'+'co.jp/maps?output=embed&hl='+h+'&q='+encodeURIComponent(q)+'&z=15"></iframe>';
+}
+function setRouteMap(s,g){
+  let h=en?"en":"ja";
+  document.getElementById('map').innerHTML='<iframe width="100%" height="100%" style="border:0" loading="lazy" src="https://maps.google.'+'co.jp/maps?output=embed&hl='+h+'&saddr='+encodeURIComponent(s)+'&daddr='+encodeURIComponent(g)+'&dirflg=w"></iframe>';
+}
+function setRt(idx,btn){
+  rt=idx;
+  document.querySelectorAll('.r-tabs button').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  draw();
+}
+function draw(){
+  let r=routes[rt];
+  document.getElementById('r-info').innerHTML=(en?r.de:r.dj)+' <button onclick="setRouteMap(\''+r.s+'\',\''+r.g+'\')" style="margin-left:4px;font-size:10px;cursor:pointer">🗺️ '+(en?'Show Path':'経路表示')+'</button>';
+  let ordered=r.ids.map(id=>sp.find(x=>x.id===id)).concat(sp.filter(x=>!r.ids.includes(x.id)));
+  document.getElementById('list').innerHTML=ordered.map((s,i)=>{
+    let n=en?s.e:s.j,d=en?s.de:s.dj,inR=r.ids.includes(s.id);
+    let step=inR?'<span class="step-num">'+(r.ids.indexOf(s.id)+1)+'</span>':'';
+    return '<div class="card" onclick="setGMap(\''+s.q+'\')">'+step+'<span class="badge '+s.t+'">'+s.a+'</span><small style="float:right">🔥'+s.v+'</small><h4 style="margin:4px 0">'+n+'</h4><p style="font-size:11px;margin:4px 0">'+d+'</p><button onclick="event.stopPropagation();s.v++;draw()">👍 '+(en?'Like':'いいね')+'</button></div>';
+  }).join('');
+}
+function add(){let n=pn.value,d=pd.value;if(!n||!d)return;let nid=sp.length;sp.push({id:nid,j:n,e:n,q:"日光 "+n,a:"参道",t:pt.value,dj:d,de:d,v:80});routes[rt].ids.push(nid);setGMap("日光 "+n);pn.value=pd.value="";draw();go('m',nm);}
+function touch(){st++;setGMap(st%2?"雲IZU 日光店":"湯沢屋 日光");alert(st%2?"雲IZUスタンプ獲得！おすすめ食べ歩きルートを提案中！":"湯沢屋スタンプ達成！");ui();}
+function chat(k){let q=[["歴史は？","History?"],["グルメは？","Food?"],["絶景は？","View?"]][k][en?1:0],a=[["陽明門の逆柱を探そう！","Find the upside-down pillar!"],["雲IZUと湯沢屋がおすすめ！","Try Kumo-IZU & Yuzawaya!"],["神橋と物産商会の洋館！","Shinkyo Bridge!"]][k][en?1:0];cb.innerHTML+='<div class="msg user">'+q+'</div><div class="msg bot">'+a+'</div>';}
+function go(i,b){document.querySelectorAll('.tab,.active').forEach(e=>e.classList.remove('active'));document.getElementById(i).classList.add('active');b.classList.add('active');}
+function ui(){
+  lb.innerText=en?"日本語":"English";tt.innerText=en?"🐵 Hatsuishi Navi":"🐵 鉢石会・参道ナビ";bs.innerText=en?"📡 Beacon Ready":"📡 ビーコン待機中";bb.innerText=en?"📲 NFC Tap":"📲 NFCタッチ体験";
+  rt0.innerText=en?"🍜 Food Walk":"🍜 王道食べ歩き";rt1.innerText=en?"🎒 History Walk":"🎒 修学旅行・歴史";rt2.innerText=en?"📸 Scenic Walk":"📸 外国人・絶景";
+  ci.innerText=en?"🐵 Welcome to Hatsuishi!":"🐵 鉢石商店街の見ざるくんだよ！";qh.innerText=en?"🏯 History":"🏯 歴史";qf.innerText=en?"🍜 Food":"🍜 グルメ";qp.innerText=en?"📸 View":"📸 絶景";
+  if(st>=1){s2.classList.add('got');s2.innerHTML="✅<br>雲IZU";}if(st>=2){s3.classList.add('got');s3.innerHTML="✅<br>湯沢屋";}
+  nm.innerText=en?"🗺️ Route":"🗺️ ルート";nc.innerText=en?"💬 Guide":"💬 案内";np.innerText=en?"➕ Post":"➕ 投稿";nr.innerText=en?"🎫 Rally":"🎫 ラリー";draw();
+}
+setRouteMap("日光東照宮","日光ぐるめ 勇庵");draw();
+</script>
+</body>
+</html>
